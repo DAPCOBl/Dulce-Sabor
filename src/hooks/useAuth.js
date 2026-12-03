@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { logout, validateSession } from '../services/auth.js'
+import { waitForBackend } from '../services/health.js'
 import { clearSession, getAuthState, subscribeSession } from '../services/session.js'
 
 export function useAuth() {
@@ -8,6 +9,7 @@ export function useAuth() {
   const [attempt, setAttempt] = useState(0)
   const [closing, setClosing] = useState(false)
   const closingRef = useRef(false)
+  const wakeRetries = useRef(0)
   const token = session?.token
   const expiresAt = session?.expiresAt
 
@@ -21,9 +23,22 @@ export function useAuth() {
       if (blocking) setVerification({ token, status: 'checking', error: '' })
       try {
         const checked = await validateSession({ signal: controller.signal })
-        if (checked && !controller.signal.aborted) setVerification({ token, status: 'ready', error: '' })
+        if (checked && !controller.signal.aborted) {
+          wakeRetries.current = 0
+          setVerification({ token, status: 'ready', error: '' })
+        }
       } catch (error) {
-        if (!controller.signal.aborted && error.status !== 401) {
+        if (controller.signal.aborted || error.status === 401) return
+        // Con el plan gratuito de Render el backend puede estar dormido:
+        // esperamos a que despierte y reintentamos la verificación.
+        if ((error.status === 0 || error.status === 408) && wakeRetries.current < 2) {
+          wakeRetries.current += 1
+          setVerification({ token, status: 'checking', error: '' })
+          const ready = await waitForBackend({ signal: controller.signal })
+          if (controller.signal.aborted) return
+          if (ready) { pending = false; return verify(true) }
+        }
+        if (!controller.signal.aborted) {
           setVerification({ token, status: 'error', error: error.message })
         }
       } finally { pending = false }

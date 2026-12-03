@@ -1,6 +1,6 @@
 import { clearSession, getSession } from './session.js'
 
-export const API_URL = (import.meta.env?.VITE_API_URL || 'http://localhost:3000/api').replace(/\/+$/, '')
+export const API_URL = (import.meta.env?.VITE_API_URL || 'https://dulce-sabor-backend-7akm.onrender.com/api').replace(/\/+$/, '')
 
 export class ApiError extends Error {
   constructor(message, status = 0) {

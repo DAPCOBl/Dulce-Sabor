@@ -3,8 +3,8 @@ import { clearSession, getSession, publicUser, saveSession } from './session.js'
 
 export { getSession } from './session.js'
 
-export async function login(email, password) {
-  const data = await apiRequest('/auth/login', { method: 'POST', auth: false,
+export async function login(email, password, { timeout } = {}) {
+  const data = await apiRequest('/auth/login', { method: 'POST', auth: false, timeout,
     body: { email: email.trim().toLowerCase(), password } })
   if (typeof data.expiresIn !== 'number' || data.expiresIn <= 0 || data.expiresIn > 86400) {
     throw new ApiError('El servidor devolvió una sesión inválida.', 502)

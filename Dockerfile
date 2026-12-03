@@ -8,6 +8,7 @@ RUN npm ci
 COPY index.html vite.config.js ./
 COPY src ./src
 COPY public ./public
+ARG VITE_API_URL
 RUN npm run build
 
 FROM nginx:stable-alpine AS runtime

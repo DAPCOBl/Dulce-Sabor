@@ -86,8 +86,8 @@ function UsuarioEditor({
       fallos.password = 'Escribe una contraseña.'
     }
     if (cambioPassword) {
-      if (form.password.length < 8 || new TextEncoder().encode(form.password).length > 72) {
-        fallos.password = 'La contraseña debe tener al menos 8 caracteres y como máximo 72 bytes.'
+      if (form.password.length < 4 || new TextEncoder().encode(form.password).length > 72) {
+        fallos.password = 'La contraseña debe tener al menos 4 caracteres y como máximo 72 bytes.'
       }
       if (form.password !== form.passwordConfirm) {
         fallos.passwordConfirm = 'Las contraseñas no coinciden.'

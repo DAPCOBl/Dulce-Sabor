@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { IconArrow, IconEye, IconEyeOff, IconLock, IconMail } from './ui/icons'
 import { login } from '../services/auth'
+import { waitForBackend } from '../services/health'
 
 const EMAIL_REMEMBER_KEY = 'dulcesabor:email'
 
@@ -15,6 +16,7 @@ function LoginForm() {
   const [loginError, setLoginError] = useState('')
 
   const [submitting, setSubmitting] = useState(false)
+  const [waking, setWaking] = useState(false)
   const [recovery, setRecovery] = useState(false)
   const pendingRef = useRef(false)
 
@@ -39,7 +41,7 @@ function LoginForm() {
     pendingRef.current = true
     setSubmitting(true)
     try {
-      await login(email, password)
+      await submitLogin()
       try {
         if (remember) localStorage.setItem(EMAIL_REMEMBER_KEY, email.trim().toLowerCase())
         else localStorage.removeItem(EMAIL_REMEMBER_KEY)
@@ -51,6 +53,21 @@ function LoginForm() {
     } finally {
       pendingRef.current = false
       setSubmitting(false)
+      setWaking(false)
+    }
+  }
+
+  async function submitLogin() {
+    try {
+      await login(email, password, { timeout: 30000 })
+    } catch (error) {
+      // Con el plan gratuito de Render el backend puede dormirse entre
+      // el health check y el envío: esperamos a que despierte y reintentamos.
+      if (error.status !== 0 && error.status !== 408) throw error
+      setWaking(true)
+      const ready = await waitForBackend()
+      if (!ready) throw new Error('No se pudo conectar con el servidor. Revisa tu conexión e inténtalo nuevamente.')
+      await login(email, password, { timeout: 30000 })
     }
   }
 
@@ -125,7 +142,7 @@ function LoginForm() {
       {recovery && <p id="recovery-help" className="form__help" role="status">Solicita al administrador que restablezca tu contraseña.</p>}
 
       <button className="form__submit" type="submit" disabled={submitting}>
-        {submitting ? 'Ingresando…' : 'Iniciar sesión'}
+        {waking ? 'Despertando el servidor…' : submitting ? 'Ingresando…' : 'Iniciar sesión'}
         <IconArrow />
       </button>
 
