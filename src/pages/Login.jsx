@@ -17,7 +17,7 @@ function Login({ message }) {
               <span className="login__wake-spinner" aria-hidden="true" />
               <h2 className="login__wake-title">Preparando el servidor…</h2>
               <p className="login__wake-text">
-                El servidor se está despertando. Esto solo tarda unos segundos la primera vez del día.
+                Esperando la respuesta del servidor.
               </p>
             </div>
           ) : backend === 'unavailable' ? (

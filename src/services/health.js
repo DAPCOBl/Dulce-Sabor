@@ -15,12 +15,12 @@ function sleep(ms, signal) {
   })
 }
 
-export async function checkHealth({ signal } = {}) {
+export async function checkHealth({ signal, timeout } = {}) {
   const controller = new AbortController()
   const onAbort = () => controller.abort(signal?.reason)
   if (signal?.aborted) onAbort()
   else signal?.addEventListener('abort', onAbort, { once: true })
-  const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT)
+  const timer = timeout === undefined ? undefined : setTimeout(() => controller.abort(), timeout)
   try {
     const response = await fetch(`${API_URL}/health`, { signal: controller.signal, cache: 'no-store' })
     return response.ok
@@ -40,7 +40,7 @@ export async function checkHealth({ signal } = {}) {
 export async function waitForBackend({ signal, timeout = WAKE_TIMEOUT } = {}) {
   const deadline = Date.now() + timeout
   while (Date.now() < deadline) {
-    if (await checkHealth({ signal })) return true
+    if (await checkHealth({ signal, timeout: ATTEMPT_TIMEOUT })) return true
     try { await sleep(RETRY_DELAY, signal) } catch { return false }
   }
   return false
