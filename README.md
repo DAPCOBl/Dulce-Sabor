@@ -1,94 +1,112 @@
-# Dulce Sabor - Frontend
+# Dulce Sabor — Frontend
 
-Frontend del proyecto **Dulce Sabor** (React + Vite, JavaScript).
+React + Vite. Todos los módulos consumen la API del backend: autenticación,
+usuarios, productos, inventario, POS, ventas, dashboard, reportes y gastos.
 
-## Comandos
+## Ejecutar
 
 ```bash
-npm install      # instalar dependencias
-npm run dev      # servidor de desarrollo (HMR)
-npm run build    # build de producción en dist/
-npm run preview  # previsualizar el build
-npm run lint     # lint (oxlint)
+npm install
+cp .env.example .env.local
+npm run dev
 ```
 
-## Estructura
+`VITE_API_URL` apunta por defecto a `http://localhost:3000/api`. El backend debe
+estar activo y `FRONTEND_URL` debe permitir el origen de Vite, por defecto
+`http://localhost:5173`. Reinicia Vite al cambiar las variables de entorno.
 
-```
+En `back`, configura `.env`, crea un administrador con `npm run crear-admin` y
+arranca con `npm run dev`. Usa una cuenta activa del backend. Puedes crear productos
+desde la pantalla y cargar sus existencias desde inventario. El comando de semillas
+del backend es opcional para desarrollo: el frontend no carga datos de demostración.
+
+## Datos y sesión
+
+- Los registros viven en SQLite y se consultan mediante `src/services`. Se eliminaron
+  `src/data` y el estado comercial local de `services/estado.js`.
+- El frontend no persiste usuarios, productos, stock, ventas o métricas en localStorage.
+  Las claves comerciales antiguas del prototipo se limpian al iniciar.
+- Los errores de red se muestran con opción de reintentar; no se sustituyen por datos
+  simulados. Los registros vacíos se muestran como vacíos.
+- Los filtros y paginación de usuarios, productos, inventario, ventas administrativas
+  y gastos se envían al servidor. El catálogo del POS y sus ventas del día recorren
+  todas las páginas de la API antes de filtrar en la pantalla.
+- Tras una operación confirmada se vuelven a consultar los datos. También se refrescan
+  al volver a la pestaña y cada minuto mientras permanezca visible.
+- Las listas y errores se aíslan por sesión; se cancelan peticiones anteriores al
+  cambiar filtros o usuario. Un 401 limpia la sesión y un 403 muestra falta de permisos.
+
+La sesión guarda token, usuario público y vencimiento en sessionStorage. Al recargar
+se valida con `/auth/me` antes de mostrar pantallas privadas. Se revalida al volver a
+la pestaña y cada minuto. Logout llama a la API para revocar el token; si no puede
+confirmarlo, limpia el navegador y lo informa. «Recordar correo» solo guarda el correo.
+Las contraseñas de demostración dejaron de funcionar. No se guarda la contraseña
+introducida. El restablecimiento de contraseñas se realiza desde Usuarios por un
+administrador; todavía no hay recuperación automática por correo.
+
+## Operaciones
+
+**Usuarios:** crear, editar, cambiar estado y eliminar mediante `/usuarios`. Se muestran
+los conflictos del último administrador o de cuentas con historial. Las contraseñas
+siguen las reglas del backend (mínimo 8 caracteres, máximo 72 bytes) y no se recortan.
+
+**Productos:** `/productos` proporciona categorías y estados. El SKU puede dejarse
+vacío al crear para asignarlo en el servidor. Los nuevos productos empiezan con cero
+unidades. La imagen se envía como data URL con el límite de 2 MiB del backend; los
+precios y costos son enteros COP. Las existencias se registran desde inventario.
+
+**Inventario:** existencias, indicadores, categorías, motivos y movimientos vienen de
+`/inventario`. Entradas suman unidades y ajustes fijan el conteo físico. El producto
+se consulta al abrir el formulario. El responsable siempre es el usuario autenticado.
+El historial tiene fecha y paginación. Los movimientos también envían Idempotency-Key;
+si se pierde la respuesta, el borrador queda en sessionStorage por usuario y puede
+confirmarse al volver a abrir el formulario, sin sumar una entrada dos veces. Mientras
+está pendiente, se bloquea editar ese movimiento. Requiere el backend con la migración
+de `operaciones_inventario` (commit `4f0f975`); la tabla se crea automáticamente al arrancar.
+
+**POS:** solo ofrece productos activos de la API. El carrito es un borrador; el servidor
+calcula los importes, valida stock y registra el comprobante. Los recibos usan las
+fechas reales de venta en America/Bogota. Cada cobro lleva Idempotency-Key. Si la
+respuesta se pierde, el intento queda en sessionStorage y se reintenta con la misma
+clave, incluso tras recargar. Mientras exista un cobro incierto se bloquea cambiarlo
+o crear otro. La confirmación y el historial siempre vienen del servidor.
+
+**Reportes:** `/reportes/resumen` alimenta el dashboard. `/reportes/ventas` entrega
+la serie diaria, los desgloses y el balance; `/reportes/exportar` descarga CSV. No se
+suman ingresos locales ni se estiman gastos con porcentajes fijos. Al filtrar por
+cajero o método, se muestra utilidad bruta y gastos sin asignar, tal como los devuelve
+el backend. El filtro por cajero usa IDs, incluidos usuarios con el mismo nombre.
+
+**Gastos:** registrar importes reales y anular con motivo obligatorio desde la nueva
+sección Gastos. Los registros no se borran; las anulaciones conservan su auditoría y
+se reflejan en el balance.
+
+## Organización
+
+```text
 src/
-├── assets/       # imágenes y estáticos
-├── components/   # componentes reutilizables
-├── pages/        # páginas de la aplicación
-├── routes/       # definición de rutas
-├── services/     # estado, usuarios y helpers de datos
-├── App.jsx       # raíz de la aplicación
-└── main.jsx      # punto de entrada
+  services/     Cliente HTTP y operaciones por módulo
+  hooks/        Ciclo de auth y consultas remotas
+  config/       Configuración visual de sede y moneda
+  utils/        Formato de fechas y cálculos de vista previa
+  components/   Pantallas y componentes reutilizables
+  pages/        Vistas por rol
 ```
 
-## Usuarios de prueba (solo frontend)
+Los valores estáticos restantes son etiquetas, estados del protocolo y configuración
+visual de sede/moneda; las cuentas, fichas, saldos, movimientos, cobros y reportes se
+obtienen siempre de la API.
 
-| Rol             | Correo                  | Contraseña  |
-| --------------- | ----------------------- | ----------- |
-| Administrador   | cristian@dulcesabor.com | admin       |
-| Cajero          | renzo@dulcesabor.com    | cajero      |
-
-Definidos en `src/services/usuarios.js` (datos simulados). El rol decide qué pantalla se muestra tras el login.
-
-## Despliegue con Docker y Render
-
-El despliegue publica el prototipo con datos simulados. No necesita una API ni
-variables de entorno de Vite. Usuarios, sesión y operaciones se conservan en
-`localStorage`: cada navegador mantiene sus propios datos de demostración.
-
-El `Dockerfile` compila el frontend con Node.js 22 y sirve `dist/` con Nginx.
-Nginx utiliza `PORT` al arrancar (por defecto `10000`) y expone `/healthz` para
-comprobar que el servicio responde.
-
-### Probar con Docker
-
-Con Docker instalado y en ejecución, desde la raíz del repositorio:
+## Verificación
 
 ```bash
-docker build -t dulce-sabor-front .
-docker run --rm -p 8080:10000 --name dulce-sabor-front dulce-sabor-front
+npm test
+npm run lint
+npm run build
 ```
 
-Abrir `http://localhost:8080`. Para comprobar el servicio:
-
-```bash
-curl --fail http://localhost:8080/healthz
-```
-
-### Publicar en Render con Blueprint
-
-1. Subir estos archivos a GitHub en la rama `feat/deploy-render`.
-2. En Render, seleccionar **New > Blueprint** y conectar este repositorio.
-3. Seleccionar la rama `feat/deploy-render` y el archivo `render.yaml`.
-4. Revisar el servicio `dulce-sabor-front` y confirmar su creación.
-5. Esperar a que termine el despliegue y abrir la URL asignada por Render.
-
-El Blueprint configura un Web Service Docker en el plan gratuito, con despliegue
-automático al subir cambios a esa rama. Cuando se cambie la rama de despliegue,
-actualizar también `branch` en `render.yaml`.
-
-### Configuración manual alternativa
-
-Si se utiliza **New > Web Service** en lugar del Blueprint:
-
-| Campo | Valor |
-| --- | --- |
-| Branch | `feat/deploy-render` |
-| Language | `Docker` |
-| Root Directory | Vacío (este frontend está en la raíz de su repositorio) |
-| Dockerfile Path | `./Dockerfile` |
-| Docker Build Context Directory | `.` |
-| Docker Command | Vacío (utiliza el comando del Dockerfile) |
-| Health Check Path | `/healthz` |
-| Variable `PORT` | `10000` |
-| Instance Type | `Free` |
-
-Render ejecuta la compilación y el arranque definidos en el Dockerfile; no hace
-falta configurar comandos de npm en su panel.
-
-Documentación: [Docker en Render](https://render.com/docs/docker) y
-[Blueprints](https://render.com/docs/blueprint-spec).
+Las pruebas de servicios cubren autenticación, paginación completa, errores de servidor,
+confirmación de mutaciones, gastos y reintentos de cobros. También se comprobaron en
+Chromium los flujos reales con Express y SQLite temporales: creación y persistencia de
+usuarios/productos, entradas/ajustes, cobro con pérdida de respuesta y recarga,
+historiales, dashboard, reportes, CSV y registro/anulación de gastos.
