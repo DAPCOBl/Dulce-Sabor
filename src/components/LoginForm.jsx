@@ -4,12 +4,14 @@ import { login } from '../services/auth'
 import { waitForBackend } from '../services/health'
 
 const EMAIL_REMEMBER_KEY = 'dulcesabor:email'
+const DEFAULT_EMAIL = 'admin@admin.com'
+const DEFAULT_PASSWORD = 'admin123'
 
 function LoginForm() {
   const [email, setEmail] = useState(() => {
-    try { return localStorage.getItem(EMAIL_REMEMBER_KEY) ?? '' } catch { return '' }
+    try { return localStorage.getItem(EMAIL_REMEMBER_KEY) || DEFAULT_EMAIL } catch { return DEFAULT_EMAIL }
   })
-  const [password, setPassword] = useState('')
+  const [password, setPassword] = useState(() => email === DEFAULT_EMAIL ? DEFAULT_PASSWORD : '')
   const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(true)
   const [errors, setErrors] = useState({})
